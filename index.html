@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board Balance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e6f2ec,#0d1c19);--ink:light-dark(#10231f,#e6f1ec);--card:light-dark(#ffffff,#15302a);--line:light-dark(#c9ded4,#2a4a42);--acc:#ff5a36;--muted:light-dark(#4d655e,#9fb7af)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:var(--card);font-weight:600;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+input,select{min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#16352e;color:#f3fbf7;padding:22px 16px 18px}
+header div{max-width:1240px;margin:auto}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:4px 0 0;color:#bfe0d3}
+main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;gap:20px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
+</style>
+<header><div>
+  <h1>Board Balance</h1>
+  <p>Tilt-to-play games for your GoBalance board, driven by a phone on the board or the board's own sensor.</p>
+</div></header>
+
+<main>
+<style>
+#stage{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;position:relative}
+#stage:fullscreen{display:flex;flex-direction:column;justify-content:center;background:#10231f;color:#f3fbf7;border:0;border-radius:0}
+#hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+#hud b{font-family:"Baloo 2",sans-serif;font-size:28px;line-height:1}
+#hud span{font-size:13px;color:var(--muted);display:block}
+#hud .st{flex:1 1 70px}
+#field{position:relative;margin:auto}
+#cv{display:block;width:100%;touch-action:none}
+#ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
+#ov>div{background:color-mix(in srgb,var(--card) 92%,transparent);border-radius:18px;padding:20px 22px;max-width:340px;box-shadow:0 8px 30px #0003}
+#ov h2{font-size:36px;color:var(--acc)}
+#ov p{margin:8px 0 14px}
+#ov[hidden]{display:none}
+</style>
+<section id="stage" aria-label="Game">
+  <div id="hud">
+    <div class="st"><span>Gems</span><b id="score">0</b></div>
+    <div class="st"><span>Time</span><b id="time">60</b></div>
+    <div class="st"><span>Best</span><b id="best">0</b></div>
+    <button id="fs" type="button">Big screen</button>
+  </div>
+  <div id="field">
+    <canvas id="cv" aria-label="Round balance board with a marble"></canvas>
+    <div id="ov"><div>
+      <h2 id="ovT">Gem Rush</h2>
+      <p id="ovP">Tilt to roll the marble. Grab blue gems (gold ones are worth 3) and dodge the red spikes. A hit costs 3 seconds.</p>
+      <button class="go" id="play" type="button">Start</button>
+    </div></div>
+  </div>
+</section>
+
+<style>
+#panel{display:grid;gap:16px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px}
+.box h3{font-size:24px;margin-bottom:6px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{flex:1 1 90px;border-color:var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.msg{background:light-dark(#eef6f2,#0f2420);border-radius:10px;padding:10px 12px;font-size:15px;margin:8px 0}
+.small{font-size:14px;color:var(--muted)}
+label{font-size:15px}
+#live{font-variant-numeric:tabular-nums;font-weight:600}
+#bytes{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#bytes div{width:46px;text-align:center;border-radius:8px;padding:4px 0;font:13px/1.2 ui-monospace,monospace;border:1px solid var(--line)}
+#bytes i{display:block;font-style:normal;color:var(--muted);font-size:11px}
+.axis{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;margin:6px 0}
+.axis input,.axis select{width:100%}
+textarea{width:100%;font:14px ui-monospace,monospace;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:8px;min-height:64px}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+ol{padding-left:20px;margin:6px 0}
+</style>
+<aside id="panel">
+  <div class="box">
+    <h3>Controller</h3>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-src="phone" aria-selected="true">Phone on board</button>
+      <button type="button" role="tab" data-src="board" aria-selected="false">Board sensor</button>
+      <button type="button" role="tab" data-src="keys" aria-selected="false">Keys / drag</button>
+    </div>
+    <p class="small">Live tilt: <span id="live">x 0.00 · y 0.00</span></p>
+
+    <div data-pane="phone">
+      <ol class="small">
+        <li>Open this page on the phone and tap Turn on motion.</li>
+        <li>Lay the phone flat in the middle of the board, top edge pointing forward.</li>
+        <li>Stand level and tap Set level.</li>
+      </ol>
+      <div class="row">
+        <button class="go" id="phoneOn" type="button">Turn on motion</button>
+        <button id="phoneZero" type="button">Set level</button>
+      </div>
+      <div class="msg" id="phoneMsg">Motion is off.</div>
+    </div>
+
+    <div data-pane="board" hidden>
+      <p class="small">Connects straight to the board's sensor puck. Works in Chrome on Android, Windows, Mac or a Chromebook, not on iPhone. Close the GoBalance app first, since the puck only talks to one app at a time.</p>
+      <div class="row">
+        <button class="go" id="bleOn" type="button">Connect board</button>
+        <button id="bleZero" type="button">Set level</button>
+      </div>
+      <div class="msg" id="bleMsg">Not connected.</div>
+      <label for="chSel">Data stream</label>
+      <select id="chSel"><option value="">None yet</option></select>
+      <div id="bytes" aria-label="Latest bytes from the board"></div>
+      <p class="small">Bytes that light up orange are changing. Teach the game which ones are tilt:</p>
+      <div class="row">
+        <button id="findX" type="button">Find left/right</button>
+        <button id="findY" type="button">Find forward/back</button>
+      </div>
+      <details>
+        <summary>Manual mapping</summary>
+        <div class="axis"><b>X</b><input id="xo" type="number" min="0" value="0" aria-label="X byte offset"><select id="xt" aria-label="X number type"></select></div>
+        <div class="axis"><b>Y</b><input id="yo" type="number" min="0" value="2" aria-label="Y byte offset"><select id="yt" aria-label="Y number type"></select></div>
+        <div class="row"><label>Full-tilt range <input id="span" type="number" min="1" value="2000" style="width:110px"></label><button id="useMan" type="button">Use these</button></div>
+        <label for="svcs" class="small">Bluetooth service IDs to look in. If nothing shows up, find the board's ID with the free nRF Connect app and add it here.</label>
+        <textarea id="svcs"></textarea>
+      </details>
+    </div>
+
+    <div data-pane="keys" hidden>
+      <p class="small">For testing without the board: arrow keys or WASD, or drag on the board with a finger or mouse. Keys work in every mode.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>Settings</h3>
+    <div class="row"><label for="sens">Sensitivity</label><input id="sens" type="range" min="0.5" max="2.5" step="0.1" value="1.2" style="flex:1"><span id="sensV">1.2×</span></div>
+    <div class="row"><label for="len">Round length</label>
+      <select id="len"><option>30</option><option selected>60</option><option>90</option><option>120</option></select><span class="small">seconds</span></div>
+    <div class="row">
+      <label><input type="checkbox" id="flipX" style="min-height:auto"> Flip left/right</label>
+      <label><input type="checkbox" id="flipY" style="min-height:auto"> Flip forward/back</label>
+    </div>
+  </div>
+</aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const say=(id,t)=>{$(id).textContent=t};
+let W=400,src='phone';
+const raw={x:0,y:0};
+const keys={l:0,r:0,u:0,d:0};
+let drag=null;
+
+/* ---------- sizing ---------- */
+function size(){
+  const fs=document.fullscreenElement;
+  const w=Math.min($('field').parentElement.clientWidth-(fs?0:0),fs?innerHeight-110:640);
+  W=Math.max(240,w);
+  const d=devicePixelRatio||1;
+  $('field').style.width=W+'px';
+  cv.width=W*d;cv.height=W*d;cv.style.height=W+'px';
+  ctx.setTransform(d,0,0,d,0,0);
+}
+const ro=new ResizeObserver(size);ro.observe($('stage'));
+document.addEventListener('fullscreenchange',size);
+$('fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen().catch(()=>{})}catch(e){}};
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{
+  src=b.dataset.src;
+  document.querySelectorAll('[data-src]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==src);
+});
+
+/* ---------- phone motion ---------- */
+let ori=null;const oriZero={b:0,g:0};
+function onOri(e){if(e.beta==null)return;ori={b:e.beta,g:e.gamma}}
+$('phoneOn').onclick=async()=>{
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();
+      if(r!=='granted'){say('phoneMsg','Motion access was turned down. On iPhone, close and reopen the page and tap Allow.');return}
+    }
+    addEventListener('deviceorientation',onOri);
+    say('phoneMsg','Listening. Lay the phone flat on the board and tap Set level.');
+    setTimeout(()=>{if(!ori)say('phoneMsg','No motion data yet. Open this page on a phone, from an https link, and try again.')},2000);
+  }catch(e){say('phoneMsg','Could not turn on motion: '+e.message)}
+};
+$('phoneZero').onclick=()=>{if(ori){oriZero.b=ori.b;oriZero.g=ori.g;say('phoneMsg','Level set. Tilt the board to roll the marble.')}else say('phoneMsg','Turn on motion first.')};
+
+/* ---------- board over Bluetooth ---------- */
+const T={i8:[1,128],u8:[1,256],i16le:[2,32768],i16be:[2,32768],u16le:[2,65536],f32le:[4,180]};
+['xt','yt'].forEach(id=>$(id).innerHTML=Object.keys(T).map(k=>`<option>${k}</option>`).join(''));
+$('xt').value=$('yt').value='i16le';
+$('svcs').value='ffe0, fff0, ffb0, ff00, fee0, ffd0, ffc0, ae00, fee7, 180f, 180a, 6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const parseSvcs=t=>t.split(/[\s,]+/).filter(Boolean).map(s=>{s=s.toLowerCase().replace(/^0x/,'');return /^[0-9a-f]{4}$/.test(s)?parseInt(s,16):s});
+function rd(b,o,t){
+  if(!b||o<0||o+T[t][0]>b.length)return null;
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  switch(t){case'i8':return v.getInt8(o);case'u8':return v.getUint8(o);case'i16le':return v.getInt16(o,true);case'i16be':return v.getInt16(o,false);case'u16le':return v.getUint16(o,true);case'f32le':return v.getFloat32(o,true)}
+}
+let chars=[],active=null,locked=false,rec=null;const hist=[];
+const map={x:{o:0,t:'i16le',zero:0,span:2000,set:false},y:{o:2,t:'i16le',zero:0,span:2000,set:false}};
+function onData(info,dv){
+  const b=new Uint8Array(dv.buffer.slice(dv.byteOffset,dv.byteOffset+dv.byteLength));
+  info.n++;info.last=b;
+  if(!locked&&(!active||info.n>active.n+15)){active=info;fillSel()}
+  if(info===active){hist.push(b);if(hist.length>40)hist.shift()}
+  if(rec&&rec.info===info)rec.s.push(b);
+}
+function fillSel(){
+  $('chSel').innerHTML=chars.length?chars.map((c,i)=>`<option value="${i}">${c.uuid.slice(0,8)} · ${c.props}${c.err?' (blocked)':''}</option>`).join(''):'<option value="">None found</option>';
+  if(active)$('chSel').value=chars.indexOf(active);
+}
+$('chSel').onchange=e=>{active=chars[+e.target.value]||null;locked=true;hist.length=0};
+$('bleOn').onclick=async()=>{
+  if(!navigator.bluetooth){say('bleMsg','This browser can\u2019t use Bluetooth. Use Chrome on an Android phone, a Windows PC, a Mac or a Chromebook.');return}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:parseSvcs($('svcs').value)});
+    dev.addEventListener('gattserverdisconnected',()=>say('bleMsg','Board disconnected. Press the puck button and connect again.'));
+    say('bleMsg','Connecting to '+(dev.name||'device')+'\u2026');
+    const srv=await dev.gatt.connect();
+    let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){}
+    chars=[];active=null;locked=false;hist.length=0;
+    for(const s of svcs){
+      let cs=[];try{cs=await s.getCharacteristics()}catch(e){}
+      for(const c of cs){
+        const p=c.properties;
+        const info={c,uuid:c.uuid,n:0,last:null,props:['read','write','notify','indicate'].filter(k=>p[k]||(k==='write'&&p.writeWithoutResponse)).join('/')};
+        chars.push(info);
+        if(p.notify||p.indicate){
+          try{await c.startNotifications();c.addEventListener('characteristicvaluechanged',ev=>onData(info,ev.target.value))}catch(e){info.err=e.message}
+        }
+      }
+    }
+    fillSel();
+    if(!svcs.length)say('bleMsg','Connected, but none of the listed services were there. Open Manual mapping, add the board\u2019s service ID, and connect again.');
+    else if(!chars.some(c=>c.props.includes('notify')||c.props.includes('indicate')))say('bleMsg',`Connected to ${dev.name||'device'}, but nothing is streaming data. The board may need a start command from its app.`);
+    else say('bleMsg',`Connected to ${dev.name||'device'}. Tilt the board and watch the bytes, then use the Find buttons.`);
+  }catch(e){say('bleMsg',e.name==='NotFoundError'?'No device picked.':'Bluetooth error: '+e.message)}
+};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function findAxis(ax){
+  if(!active||!active.last){say('bleMsg','Connect the board first and make sure bytes are changing.');return}
+  const other=ax==='y'&&map.x.set?map.x:null;
+  rec={info:active,s:[]};
+  for(let i=4;i>0;i--){say('bleMsg',(ax==='x'?'Rock the board LEFT and RIGHT':'Rock the board FORWARD and BACK')+` (${i})\u2026`);await sleep(1000)}
+  const s=rec.s;rec=null;
+  if(s.length<8){say('bleMsg','Not enough data came in. Is the board streaming?');return}
+  const len=Math.min(...s.map(a=>a.length));let best=null;
+  for(const t of['i16le','i16be','i8','u8','f32le'])for(let o=0;o+T[t][0]<=len;o++){
+    if(other&&o<other.o+T[other.t][0]&&other.o<o+T[t][0])continue;
+    const v=s.map(b=>rd(b,o,t));
+    if(v.some(x=>!isFinite(x)||Math.abs(x)>1e6))continue;
+    const mn=Math.min(...v),mx=Math.max(...v),sp=mx-mn;if(!sp)continue;
+    let up=0,dn=0,jump=0;
+    for(let i=1;i<v.length;i++){const d=v[i]-v[i-1];if(d>0)up++;else if(d<0)dn++;jump+=Math.abs(d)}
+    if(Math.max(up,dn)/Math.max(1,up+dn)>0.85)continue;
+    const rough=jump/(v.length-1)/sp;
+    const score=Math.min(1,sp/T[t][1]*4)*(1-Math.min(0.95,rough*2));
+    if(!best||score>best.score)best={o,t,score,zero:v.reduce((a,b)=>a+b,0)/v.length,span:Math.max(sp/2,1e-6)};
+  }
+  if(!best){say('bleMsg','Couldn\u2019t spot a tilt value. Try rocking further, or pick another data stream.');return}
+  Object.assign(map[ax],best,{set:true});
+  $(ax+'o').value=best.o;$(ax+'t').value=best.t;$('span').value=Math.round(best.span*100)/100;
+  say('bleMsg',`${ax==='x'?'Left/right':'Forward/back'} found at byte ${best.o} (${best.t}).`+(ax==='x'?' Now do forward/back.':' Stand level and tap Set level, then play.'));
+}
+$('findX').onclick=()=>findAxis('x');
+$('findY').onclick=()=>findAxis('y');
+$('useMan').onclick=()=>{for(const a of['x','y']){map[a].o=+$(a+'o').value;map[a].t=$(a+'t').value;map[a].span=+$('span').value||1;map[a].set=true}bleLevel()};
+function bleLevel(){
+  if(!active||!active.last){say('bleMsg','No board data yet.');return}
+  for(const a of['x','y'])if(map[a].set){const v=rd(active.last,map[a].o,map[a].t);if(v!=null)map[a].zero=v}
+  say('bleMsg','Level set.');
+}
+$('bleZero').onclick=bleLevel;
+function drawBytes(){
+  if(!active||!active.last){$('bytes').innerHTML='';return}
+  const b=active.last;let h='';
+  for(let i=0;i<b.length;i++){
+    let mn=255,mx=0;for(const r of hist){if(r[i]<mn)mn=r[i];if(r[i]>mx)mx=r[i]}
+    const a=Math.min(1,(mx-mn)/40);
+    h+=`<div style="background:rgba(255,90,54,${(a*0.8).toFixed(2)})"><i>${i}</i>${b[i].toString(16).padStart(2,'0')}</div>`;
+  }
+  $('bytes').innerHTML=h;
+}
+setInterval(drawBytes,150);
+
+/* ---------- keys & drag ---------- */
+const K={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'u',w:'u',ArrowDown:'d',s:'d'};
+addEventListener('keydown',e=>{const k=K[e.key];if(k&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){keys[k]=1;e.preventDefault()}});
+addEventListener('keyup',e=>{const k=K[e.key];if(k)keys[k]=0});
+function dragAt(e){const r=cv.getBoundingClientRect(),R=r.width/2*0.9;drag={x:(e.clientX-r.left-r.width/2)/R,y:(e.clientY-r.top-r.height/2)/R}}
+cv.addEventListener('pointerdown',e=>{if(G.on||src==='keys'){cv.setPointerCapture(e.pointerId);dragAt(e)}});
+cv.addEventListener('pointermove',e=>{if(drag)dragAt(e)});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('pointercancel',()=>drag=null);
+
+/* ---------- settings ---------- */
+$('sens').oninput=()=>say('sensV',(+$('sens').value).toFixed(1)+'\u00d7');
+
+function readInput(){
+  let x=0,y=0;
+  if(src==='phone'&&ori){x=(ori.g-oriZero.g)/15;y=(ori.b-oriZero.b)/15}
+  else if(src==='board'&&active&&active.last){
+    for(const a of['x','y'])if(map[a].set){const v=rd(active.last,map[a].o,map[a].t);if(v!=null){const n=(v-map[a].zero)/map[a].span;if(a==='x')x=n;else y=n}}
+  }
+  if(keys.l||keys.r||keys.u||keys.d){x=keys.r-keys.l;y=keys.d-keys.u}
+  if(drag){x=drag.x;y=drag.y}
+  if($('flipX').checked)x=-x;
+  if($('flipY').checked)y=-y;
+  const s=+$('sens').value;x*=s;y*=s;
+  const m=Math.hypot(x,y);
+  if(m<0.06){x=0;y=0}else if(m>1){x/=m;y/=m}
+  raw.x=x;raw.y=y;
+}
+
+/* ---------- game ---------- */
+const R=100,BR=6,GR=5,HR=7;
+const G={on:false,t:60,score:0,el:0,next:8,ball:{x:0,y:0,vx:0,vy:0},gems:[],haz:[],hurt:0,fx:[]};
+let best=0;try{best=+localStorage.getItem('bb-best')||0}catch(e){}
+say('best',best);
+function spot(r){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*r;return{x:Math.cos(a)*d,y:Math.sin(a)*d}}
+function gem(){let p;do{p=spot(80)}while(Math.hypot(p.x-G.ball.x,p.y-G.ball.y)<25);p.gold=Math.random()<0.15;p.age=0;return p}
+function hazard(){const a=Math.random()*Math.PI*2,p={x:Math.cos(a)*85,y:Math.sin(a)*85},b=a+Math.PI+(Math.random()-0.5);const sp=28+G.el*0.3;return{x:p.x,y:p.y,vx:Math.cos(b)*sp,vy:Math.sin(b)*sp,rot:0}}
+function start(){
+  Object.assign(G,{on:true,t:+$('len').value,score:0,el:0,next:8,haz:[],hurt:0,fx:[]});
+  Object.assign(G.ball,{x:0,y:0,vx:0,vy:0});
+  G.gems=[gem(),gem(),gem()];
+  $('ov').hidden=true;
+}
+function end(){
+  G.on=false;
+  const nb=G.score>best;if(nb){best=G.score;try{localStorage.setItem('bb-best',best)}catch(e){}}
+  say('best',best);say('ovT',nb?'New best!':'Time!');
+  say('ovP',`You grabbed ${G.score} gem${G.score===1?'':'s'}.`+(nb?'':` Best so far: ${best}.`));
+  $('play').textContent='Play again';$('ov').hidden=false;
+}
+$('play').onclick=start;
+function fx(x,y,t,c){G.fx.push({x,y,t,c,life:1})}
+
+function step(dt){
+  readInput();
+  const b=G.ball;
+  b.vx+=raw.x*260*dt;b.vy+=raw.y*260*dt;
+  const damp=Math.exp(-1.3*dt);b.vx*=damp;b.vy*=damp;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  const d=Math.hypot(b.x,b.y),lim=R-BR-4;
+  if(d>lim){const nx=b.x/d,ny=b.y/d;b.x=nx*lim;b.y=ny*lim;const vn=b.vx*nx+b.vy*ny;if(vn>0){b.vx-=1.5*vn*nx;b.vy-=1.5*vn*ny}}
+  if(G.on){
+    G.t-=dt;G.el+=dt;G.hurt=Math.max(0,G.hurt-dt);
+    for(let i=0;i<G.gems.length;i++){const g=G.gems[i];g.age+=dt;
+      if(Math.hypot(g.x-b.x,g.y-b.y)<BR+GR+1){const v=g.gold?3:1;G.score+=v;fx(g.x,g.y,'+'+v,g.gold?'#ffc531':'#5bb6ff');G.gems[i]=gem()}}
+    if(G.el>G.next&&G.haz.length<5){G.haz.push(hazard());G.next+=10}
+    for(const h of G.haz){h.x+=h.vx*dt;h.y+=h.vy*dt;h.rot+=dt*3;
+      const hd=Math.hypot(h.x,h.y);if(hd>R-HR-4){const nx=h.x/hd,ny=h.y/hd,vn=h.vx*nx+h.vy*ny;if(vn>0){h.vx-=2*vn*nx;h.vy-=2*vn*ny}}
+      if(!G.hurt&&Math.hypot(h.x-b.x,h.y-b.y)<BR+HR){G.t-=3;G.hurt=1.2;fx(b.x,b.y,'-3s','#ff3b3b');b.vx+=(b.x-h.x)*6;b.vy+=(b.y-h.y)*6}}
+    if(G.t<=0){G.t=0;end()}
+  }
+  for(const f of G.fx){f.life-=dt;f.y-=12*dt}
+  G.fx=G.fx.filter(f=>f.life>0);
+  say('score',G.score);say('time',Math.ceil(G.t));
+  say('live',`x ${raw.x.toFixed(2)} \u00b7 y ${raw.y.toFixed(2)}`);
+}
+
+function draw(){
+  const s=W/2/(R+6),c=W/2;
+  ctx.clearRect(0,0,W,W);
+  ctx.save();ctx.translate(c,c);ctx.scale(s,s);
+  // board
+  ctx.beginPath();ctx.arc(0,0,R+4,0,7);ctx.fillStyle='#4a2d17';ctx.fill();
+  const wg=ctx.createRadialGradient(-30,-30,10,0,0,R);wg.addColorStop(0,'#e7b47c');wg.addColorStop(1,'#b5773f');
+  ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fillStyle=wg;ctx.fill();
+  ctx.strokeStyle='rgba(90,50,20,.18)';ctx.lineWidth=0.8;
+  for(let r=12;r<R;r+=11){ctx.beginPath();ctx.ellipse(0,0,r,r*0.96,0.3,0,7);ctx.stroke()}
+  // grip pad
+  ctx.beginPath();ctx.arc(0,0,R*0.62,0,7);ctx.fillStyle='rgba(20,40,36,.22)';ctx.fill();
+  // tilt arrow
+  if(raw.x||raw.y){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(raw.x*40,raw.y*40);ctx.stroke()}
+  // gems
+  for(const g of G.on?G.gems:[]){const p=1+Math.sin(g.age*5)*0.12,r=GR*p;
+    ctx.save();ctx.translate(g.x,g.y);ctx.beginPath();ctx.moveTo(0,-r*1.3);ctx.lineTo(r,0);ctx.lineTo(0,r*1.3);ctx.lineTo(-r,0);ctx.closePath();
+    ctx.fillStyle=g.gold?'#ffc531':'#2f86ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();ctx.restore()}
+  // hazards
+  for(const h of G.on?G.haz:[]){ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.rot);ctx.beginPath();
+    for(let i=0;i<16;i++){const a=i/16*Math.PI*2,r=i%2?HR*0.6:HR*1.15;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+    ctx.closePath();ctx.fillStyle='#d9232e';ctx.fill();ctx.strokeStyle='#5c0a10';ctx.lineWidth=1;ctx.stroke();ctx.restore()}
+  // ball
+  const b=G.ball;
+  if(!(G.hurt>0&&Math.floor(G.hurt*10)%2)){
+    ctx.beginPath();ctx.arc(b.x+1.5,b.y+2,BR,0,7);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fill();
+    const bg=ctx.createRadialGradient(b.x-2,b.y-2,1,b.x,b.y,BR);bg.addColorStop(0,'#fff');bg.addColorStop(0.35,'#ff8a6b');bg.addColorStop(1,'#d63d1c');
+    ctx.beginPath();ctx.arc(b.x,b.y,BR,0,7);ctx.fillStyle=bg;ctx.fill();
+  }
+  // floating text
+  ctx.textAlign='center';ctx.font='800 9px "Baloo 2",sans-serif';
+  for(const f of G.fx){ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.c;ctx.fillText(f.t,f.x,f.y-8)}
+  ctx.globalAlpha=1;ctx.restore();
+}
+
+let last=performance.now();
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;step(dt);draw();requestAnimationFrame(loop)}
+size();requestAnimationFrame(loop);
+}
+</script>
+</body>
